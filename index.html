@@ -1,0 +1,26 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Yummy Kef — Menu</title><meta name="description" content="Menu digital du Restaurant Yummy Kef"><link rel="stylesheet" href="style.css"></head><body><div id="app"><p style="text-align:center;padding:40px">…</p></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="config.js"></script>
+<script>
+const sb=supabase.createClient(CFG.url,CFG.key)
+const e=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const safe=u=>/^https?:\/\//.test(u||'')?e(u):'#'
+const T={fr:{menu:'Notre menu',hours:'Horaires',contact:'Contact',loc:'Localisation'},en:{menu:'Our menu',hours:'Opening hours',contact:'Contact',loc:'Location'},ar:{menu:'قائمتنا',hours:'ساعات العمل',contact:'اتصل بنا',loc:'الموقع'}}
+let lg=localStorage.lang||'fr',D
+function setLg(l){lg=l;localStorage.lang=l;draw()}
+function draw(){
+ const {cats,items,s}=D,t=T[lg],cn=c=>(lg=='ar'&&c.name_ar)||(lg=='en'&&c.name_en)||c.name
+ document.documentElement.lang=lg
+ document.getElementById('app').className=lg=='ar'?'rtl':''
+ document.getElementById('app').innerHTML=`<div class="hero" style="position:relative"><div class="lang">${['fr','en','ar'].map(l=>`<button onclick="setLg('${l}')">${l.toUpperCase()}</button>`).join('')}</div>
+ <img src="logo.jpg" alt="logo"><h1>${e((s.name||'Yummy Kef').toUpperCase())}</h1>${s.tagline?`<p>${e(s.tagline)}</p>`:''}<p style="color:#e0b72f">${t.menu}</p></div>
+ <div class="nav">${cats.map(c=>`<a href="#c${c.id}">${e(cn(c))}</a>`).join('')}</div>
+ ${cats.map(c=>`<section id="c${c.id}"><h2>${e(cn(c))}</h2>${items.filter(i=>i.category_id==c.id).map(i=>`<div class="it">${i.image_url?`<img src="${safe(i.image_url)}" alt="${e(i.name)}" loading="lazy">`:''}<div><b>${e(i.name)}</b>${i.badge?`<span class="bd">${e(i.badge)}</span>`:''}${i.description?`<div class="d">${e(i.description)}</div>`:''}<div class="pr">${(i.prices||[]).map(p=>`<span>${e(p.l)} <em>${e(p.p)} DT</em></span>`).join('')}</div></div></div>`).join('')}</section>`).join('')}
+ <footer>${s.hours?`<p><b>${t.hours}</b><br>${e(s.hours)}</p>`:''}${s.phone?`<p><b>${t.contact}</b><br><a href="tel:${e(s.phone)}">${e(s.phone)}</a></p>`:''}
+ ${s.address||s.maps_url?`<p><b>${t.loc}</b><br>${s.maps_url?`<a href="${safe(s.maps_url)}" target="_blank" rel="noopener">${e(s.address||'Google Maps')}</a>`:e(s.address)}</p>`:''}
+ <p>${['facebook','instagram','tiktok'].filter(k=>s[k]).map(k=>`<a style="margin:0 8px" href="${safe(s[k])}" target="_blank" rel="noopener">${k}</a>`).join('')}</p></footer>`}
+(async()=>{try{
+ const [c,i,s]=await Promise.all([sb.from('categories').select().order('sort'),sb.from('items').select().order('sort'),sb.from('settings').select().eq('id',1).single()])
+ if(c.error||i.error)throw c.error||i.error
+ D={cats:c.data,items:i.data,s:s.data||{}};draw()
+}catch(x){document.getElementById('app').innerHTML='<p style="text-align:center;padding:40px">Menu indisponible / القائمة غير متوفرة</p>'}})()
+</script></body></html>
