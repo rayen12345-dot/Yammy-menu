@@ -1,36 +1,42 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Admin</title><link rel="stylesheet" href="style.css"></head><body><section id="a"></section>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script><script src="config.js"></script>
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Admin</title>
+<style>body{font-family:sans-serif;background:#fff;color:#111;margin:0;padding:12px}input{width:100%;padding:10px;margin:3px 0 8px;font-size:16px;box-sizing:border-box;border:1px solid #888;border-radius:8px}button{padding:10px 14px;margin:4px 4px 4px 0;font-size:15px;border-radius:8px;border:1px solid #333;background:#e0b72f}.box{border:1px solid #ccc;border-radius:10px;padding:10px;margin:8px 0;background:#fafafa}#log{background:#ffd;padding:8px;border-radius:8px;font-size:13px;white-space:pre-wrap}h2{margin:18px 0 4px}summary{font-size:18px;font-weight:bold;padding:10px 0}small{color:#555}</style></head><body>
+<h1>Admin Yummy Kef</h1><div id="log">Starting…</div><div id="a"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="config.js"></script>
 <script>
-const sb=supabase.createClient(CFG.url,CFG.key),$=id=>document.getElementById(id)
+const $=id=>document.getElementById(id),log=m=>{$('log').textContent+='\n'+m}
+window.onerror=m=>log('ERROR: '+m)
+window.onunhandledrejection=v=>log('ERROR: '+(v.reason&&v.reason.message||v.reason))
 const e=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const ps=a=>(a||[]).map(p=>(p.l?p.l+':':'')+p.p).join(', ')
 const pp=t=>t.split(',').map(x=>{const m=x.trim().split(':');const p=parseFloat(m.pop().replace(',','.'));return{l:m.join(':').trim(),p}}).filter(x=>!isNaN(x.p))
-const msg=m=>{if($('m'))$('m').textContent=m}
-const FIELDS=['name','tagline','phone','address','hours','maps_url','facebook','instagram','tiktok']
-let cats=[],items=[],s={},qr=''
-function login(){$('a').innerHTML='<h2>Admin</h2><input id="em" type="email" placeholder="Email"><input id="pw" type="password" placeholder="Password"><button onclick="doLogin()">Login</button> <small id="m"></small>'}
-async function doLogin(){const {error}=await sb.auth.signInWithPassword({email:$('em').value.trim(),password:$('pw').value});error?msg(error.message):load()}
+const F=['name','tagline','phone','address','hours','maps_url','facebook','instagram','tiktok']
+let sb,cats=[],items=[],s={}
+function loginForm(){$('a').innerHTML='<h2>Login</h2><input id="em" type="email" placeholder="Email" autocapitalize="none"><input id="pw" type="password" placeholder="Password"><button onclick="doLogin()">Login</button>'}
+async function doLogin(){log('Logging in…');const r=await sb.auth.signInWithPassword({email:$('em').value.trim(),password:$('pw').value});if(r.error){log('Login failed: '+r.error.message);return}log('Logged in ✓');load()}
 async function load(){
- cats=(await sb.from('categories').select().order('sort')).data||[];items=(await sb.from('items').select().order('category_id').order('sort')).data||[]
- s=(await sb.from('settings').select().eq('id',1).single()).data||{}
- qr=await QRCode.toDataURL(location.origin,{width:1200,margin:2,errorCorrectionLevel:'H'});render()}
-function render(){$('a').innerHTML=`<h2>Admin <button onclick="sb.auth.signOut().then(login)">Logout</button> <small id="m"></small></h2>
- <h2>QR code</h2><p>Points to: <b>${e(location.origin)}</b></p><img src="${qr}" width="220" alt="QR"><br><a href="${qr}" download="qr-menu.png"><button>Download PNG</button></a> <button onclick="svg()">Download SVG</button>
- <h2>Restaurant info</h2>${FIELDS.map(k=>`<small>${k}</small><input id="f_${k}" value="${e(s[k])}">`).join('')}<button onclick="saveInfo()">Save info</button>
- <h2>Menu</h2>${cats.map(c=>`<div style="margin:16px 0;border-top:1px solid #444;padding-top:10px"><input value="${e(c.name)}" onchange="upd('categories',${c.id},'name',this.value)"><input placeholder="Arabic name" value="${e(c.name_ar)}" onchange="upd('categories',${c.id},'name_ar',this.value)"><input placeholder="English name" value="${e(c.name_en)}" onchange="upd('categories',${c.id},'name_en',this.value)">
- <button onclick="del('categories',${c.id},'Delete this category AND its dishes?')">Delete category</button> <button onclick="addItem(${c.id})">+ Add dish</button>
- ${items.filter(i=>i.category_id==c.id).map(i=>`<div style="background:#16161a;padding:8px;margin:6px 0;border-radius:8px"><input value="${e(i.name)}" onchange="upd('items',${i.id},'name',this.value)"><input placeholder="Description" value="${e(i.description)}" onchange="upd('items',${i.id},'description',this.value)"><input placeholder="Badge (Bestseller, New...)" value="${e(i.badge)}" onchange="upd('items',${i.id},'badge',this.value)">
- <small>Prices — format: label:price, label:price (or just 12)</small><input value="${e(ps(i.prices))}" onchange="upd('items',${i.id},'prices',this.value)">
- ${i.image_url?`<img src="${e(i.image_url)}" width="60"> `:''}<input type="file" accept="image/*" onchange="upload(${i.id},this)"><button onclick="del('items',${i.id},'Delete this dish?')">Delete dish</button></div>`).join('')}</div>`).join('')}
- <button onclick="addCat()">+ Add category</button>`}
-async function svg(){const x=await QRCode.toString(location.origin,{type:'svg',margin:2,errorCorrectionLevel:'H'});const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([x],{type:'image/svg+xml'}));a.download='qr-menu.svg';a.click()}
-async function upd(t,id,f,v){if(f==='prices')v=pp(v);const {error}=await sb.from(t).update({[f]:v}).eq('id',id);msg(error?error.message:'Saved ✓')}
-async function saveInfo(){const o={};FIELDS.forEach(k=>o[k]=$('f_'+k).value.trim());const {error}=await sb.from('settings').update(o).eq('id',1);msg(error?error.message:'Saved ✓')}
-async function del(t,id,q){if(!confirm(q))return;const {error}=await sb.from(t).delete().eq('id',id);error?msg(error.message):load()}
-async function addItem(cid){const {error}=await sb.from('items').insert({category_id:cid,name:'New dish',prices:[{l:'',p:0}]});error?msg(error.message):load()}
-async function addCat(){const n=prompt('Category name');if(!n)return;const {error}=await sb.from('categories').insert({name:n,sort:cats.length});error?msg(error.message):load()}
-async function upload(id,inp){const f=inp.files[0];if(!f)return;if(f.size>5e6){msg('Image too big (max 5 MB)');return}
- const n=Date.now()+'-'+f.name.replace(/[^\w.]/g,'_');const u=await sb.storage.from('menu').upload(n,f);if(u.error){msg(u.error.message);return}
+ log('Loading menu…')
+ const c=await sb.from('categories').select().order('sort'),i=await sb.from('items').select().order('sort'),t=await sb.from('settings').select().eq('id',1).single()
+ for(const r of [c,i,t])if(r.error){log('Database error: '+r.error.message)}
+ cats=c.data||[];items=i.data||[];s=t.data||{};log('Loaded '+cats.length+' categories, '+items.length+' dishes ✓');render()}
+function render(){$('a').innerHTML=`<button onclick="sb.auth.signOut().then(()=>location.reload())">Logout</button>
+ <h2>Menu</h2>${cats.map(c=>`<details><summary>${e(c.name)} (${items.filter(i=>i.category_id==c.id).length})</summary>
+ ${items.filter(i=>i.category_id==c.id).map(i=>`<div class="box"><small>Name</small><input value="${e(i.name)}" onchange="upd('items',${i.id},'name',this.value)"><small>Price (e.g. 7 or Sauce blanche · Min:10, Sauce blanche · Moy:15)</small><input value="${e(ps(i.prices))}" onchange="upd('items',${i.id},'prices',this.value)"><small>Description</small><input value="${e(i.description)}" onchange="upd('items',${i.id},'description',this.value)"><small>Badge</small><input value="${e(i.badge)}" onchange="upd('items',${i.id},'badge',this.value)">
+ ${i.image_url?`<img src="${e(i.image_url)}" width="70"><br>`:''}<input type="file" accept="image/*" onchange="upload(${i.id},this)"><button onclick="del('items',${i.id},'Delete this dish?')">Delete dish</button></div>`).join('')}
+ <button onclick="addItem(${c.id})">+ Add dish</button></details>`).join('')}
+ <button onclick="addCat()">+ Add category</button>
+ <h2>Restaurant info</h2>${F.map(k=>`<small>${k}</small><input id="f_${k}" value="${e(s[k])}">`).join('')}<button onclick="saveInfo()">Save info</button>`}
+async function upd(t,id,f,v){if(f==='prices')v=pp(v);const r=await sb.from(t).update({[f]:v}).eq('id',id);log(r.error?'Error: '+r.error.message:'Saved ✓ ('+f+')')}
+async function saveInfo(){const o={};F.forEach(k=>o[k]=$('f_'+k).value.trim());const r=await sb.from('settings').update(o).eq('id',1);log(r.error?'Error: '+r.error.message:'Saved ✓')}
+async function del(t,id,q){if(!confirm(q))return;const r=await sb.from(t).delete().eq('id',id);r.error?log('Error: '+r.error.message):load()}
+async function addItem(cid){const r=await sb.from('items').insert({category_id:cid,name:'New dish',prices:[{l:'',p:0}]});r.error?log('Error: '+r.error.message):load()}
+async function addCat(){const n=prompt('Category name');if(!n)return;const r=await sb.from('categories').insert({name:n,sort:cats.length});r.error?log('Error: '+r.error.message):load()}
+async function upload(id,inp){const f=inp.files[0];if(!f)return;if(f.size>5e6){log('Image too big (max 5 MB)');return}
+ const n=Date.now()+'-'+f.name.replace(/[^\w.]/g,'_');const u=await sb.storage.from('menu').upload(n,f);if(u.error){log('Upload error: '+u.error.message);return}
  await upd('items',id,'image_url',sb.storage.from('menu').getPublicUrl(n).data.publicUrl);load()}
-sb.auth.getSession().then(({data})=>data.session?load():login())
+try{
+ if(typeof supabase==='undefined')throw new Error('supabase library did not load')
+ if(typeof CFG==='undefined')throw new Error('config.js not found — open the site on the internet, not the downloaded file')
+ sb=supabase.createClient(CFG.url,CFG.key);log('Connected to database settings ✓')
+ sb.auth.getSession().then(({data})=>{if(data.session){log('Already logged in ✓');load()}else{log('Please log in');loginForm()}}).catch(x=>{log('ERROR: '+x.message);loginForm()})
+}catch(x){log('ERROR: '+x.message)}
 </script></body></html>
